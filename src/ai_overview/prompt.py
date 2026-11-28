@@ -1,3 +1,5 @@
+PROMPT_VERSION = "1"
+
 SYSTEM_PROMPT = """
 You are Sift's AI Overview engine.
 

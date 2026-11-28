@@ -14,6 +14,7 @@ logger = logging.getLogger(__name__)
 load_dotenv()
 
 GROQ_MODEL = os.getenv("GROQ_MODEL")
+MODEL_VERSION = GROQ_MODEL or "unknown"
 
 
 def create_groq_client() -> AsyncGroq:
