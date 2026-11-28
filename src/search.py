@@ -2,7 +2,11 @@ from rich import print
 
 from schemas.page import Page
 from schemas.search_index import IndexStats, TermDocument
-from src.cache import generate_cache_key, get_cached_results, set_cached_results
+from src.cache.search_cache import (
+    generate_cache_key,
+    get_cached_results,
+    set_cached_results,
+)
 from src.query_parser import parse_query
 from src.results import results
 from src.retrieval.hybrid import hybrid_search

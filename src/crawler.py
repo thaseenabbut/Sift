@@ -609,5 +609,4 @@ async def crawl(seed_urls, max_pages=10000000, refresh_existing=False):
             f"\n[bold green][SiftBot][/bold green] Crawl complete: {pages_crawled} page(s) in {_format_eta(total_elapsed)} (avg {avg:.1f}s/page)"
         )
 
-    summary.print_final()
     return summary
