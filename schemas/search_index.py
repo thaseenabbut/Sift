@@ -34,6 +34,7 @@ class TermDocument(Document):
 
     class Settings:
         name = "term_documents"
+        indexes = ["postings.url"]  # noqa: RUF012
 
 class IndexStats(Document):
     id_name: Indexed(str, unique=True) = "global_stats"

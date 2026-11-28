@@ -36,8 +36,8 @@ def refresh_stat_totals(stats: IndexStats) -> None:
 
 
 async def remove_page_postings(collection, url: str):
-    await collection.update_many(
-        {},
+    result = await collection.update_many(
+        {"postings.url": url},
         [
             {
                 "$set": {
@@ -53,7 +53,8 @@ async def remove_page_postings(collection, url: str):
             {"$set": {"document_frequency": {"$size": "$postings"}}},
         ],
     )
-    await collection.delete_many({"postings": {"$size": 0}})
+    if result.modified_count:
+        await collection.delete_many({"postings": {"$size": 0}})
 
 
 async def remove_document_from_index(url: str, delete_page: bool = False) -> bool:
