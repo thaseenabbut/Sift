@@ -41,6 +41,7 @@ class IndexStats(Document):
     avg_document_length: float = 0.0
     total_documents: int = 0
     index_version: int = 1
+    vector_index_version: int = 1
 
     class Settings:
         name = "index_stats"
