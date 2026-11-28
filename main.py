@@ -10,12 +10,12 @@ from rich.console import Console
 
 from schemas.page import Page
 from schemas.search_index import IndexStats
+from src.cache.redis_manager import redis_manager
 from src.crawler import CrawlSummary, already_indexed_urls, crawl, filter_seed_urls
 from src.indexing_pipeline import PageIndexingPipeline
 from src.ranker import bm25_parameters, proximity_weight
 from src.search import search
 from storage.mongodb import db_manager
-from storage.redis import redis_manager
 
 console = Console()
 
@@ -71,7 +71,6 @@ async def force_reindex_all_pages() -> CrawlSummary:
         summary.pages_processed_chunking += int(not indexing.chunks_skipped)
         summary.total_chunks_generated += indexing.chunks_generated
         summary.total_embeddings_saved += indexing.embeddings_saved
-    summary.print_final()
     return summary
 
 
@@ -117,8 +116,35 @@ async def backfill_missing_chunks() -> CrawlSummary:
 
     if summary.urls_discovered:
         print("[bold blue][CHUNK BACKFILL][/bold blue] Completed stale/missing vector scan.")
-        summary.print_final()
     return summary
+
+
+async def update_index_versions(
+    *,
+    bm25_updated: bool = False,
+    vector_updated: bool = False,
+) -> IndexStats | None:
+    if not bm25_updated and not vector_updated:
+        return None
+
+    stats = await IndexStats.find_one({"id_name": "global_stats"})
+    if stats is None:
+        return None
+
+    if bm25_updated:
+        stats.index_version += 1
+    if vector_updated:
+        stats.vector_index_version += 1
+
+    await stats.save()
+    if bm25_updated:
+        print(f"[bold green][INDEX VERSION][/bold green] Updated to v{stats.index_version}")
+    if vector_updated:
+        print(
+            f"[bold green][VECTOR INDEX VERSION][/bold green] "
+            f"Updated to v{stats.vector_index_version}"
+        )
+    return stats
 
 
 async def main(refresh_existing=False, no_crawl=False, reindex=False):
@@ -132,12 +158,10 @@ async def main(refresh_existing=False, no_crawl=False, reindex=False):
     
     if reindex:
         summary = await force_reindex_all_pages()
-        if summary.pages_indexed_bm25:
-            stats = await IndexStats.find_one({"id_name": "global_stats"})
-            if stats is not None:
-                stats.index_version += 1
-                await stats.save()
-                print(f"[bold green][INDEX VERSION][/bold green] Updated to v{stats.index_version}")
+        await update_index_versions(
+            bm25_updated=summary.pages_indexed_bm25 > 0,
+            vector_updated=summary.pages_processed_chunking > 0,
+        )
     elif no_crawl:
         if stats and stats.total_documents > 0:
             print(f"[bold yellow][--no-crawl][/bold yellow] Skipping all crawling. Using existing index ({stats.total_documents} document(s)).")
@@ -156,20 +180,15 @@ async def main(refresh_existing=False, no_crawl=False, reindex=False):
         elif urls_to_crawl:
             print(f"Crawling {len(urls_to_crawl)} new seed URL(s)...")
 
+        crawl_summary = CrawlSummary()
         if urls_to_crawl:
-            crawl_summary = await crawl(
+            crawl_result = await crawl(
                 urls_to_crawl,
                 max_pages=1000000,
                 refresh_existing=refresh_existing,
             )
-            if crawl_summary.pages_indexed_bm25 > 0:
-                stats = await IndexStats.find_one({"id_name": "global_stats"})
-                
-                if stats is not None:
-                    stats.index_version += 1
-                    await stats.save()
-                    print(f"[bold green][INDEX VERSION][/bold green] Updated to v{stats.index_version}")
-                    
+            if isinstance(crawl_result, CrawlSummary):
+                crawl_summary = crawl_result
             print(f"Indexed {crawl_summary.pages_successfully_crawled} page(s).")
         elif not stats or stats.total_documents == 0:
             print("No index found and no seed URLs to crawl.")
@@ -177,12 +196,13 @@ async def main(refresh_existing=False, no_crawl=False, reindex=False):
             print("No new seed URLs to crawl. Use [bold yellow]--refresh[/bold yellow] to re-index existing seeds.")
 
         backfill_summary = await backfill_missing_chunks()
-        if backfill_summary.pages_processed_chunking:
-            stats = await IndexStats.find_one({"id_name": "global_stats"})
-            if stats is not None:
-                stats.index_version += 1
-                await stats.save()
-                print(f"[bold green][INDEX VERSION][/bold green] Updated to v{stats.index_version}")
+        await update_index_versions(
+            bm25_updated=crawl_summary.pages_indexed_bm25 > 0,
+            vector_updated=(
+                crawl_summary.pages_processed_chunking > 0
+                or backfill_summary.pages_processed_chunking > 0
+            ),
+        )
     
     print("[bold green][ONLINE][/bold green] Sift Search Engine is ready!")
     print("Type 'exit' or 'quit' to stop.")

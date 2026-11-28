@@ -6,9 +6,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from rich import print
 
 from src.api.routes import router
-from src.ratelimiter import RedisRateLimiter
+from src.cache.redis_manager import RedisManager
+from src.rate_limit.ratelimiter import RedisRateLimiter
 from storage.mongodb import DatabaseManager
-from storage.redis import RedisManager
 from storage.vectordb import VectorDB
 
 redis_manager = RedisManager()
@@ -19,13 +19,28 @@ async def lifespan(app: FastAPI):
     print("[bold green][API STARTUP][/bold green] Sift API is starting")
     
     redis_client = await redis_manager.connect_redis()
+    app.state.redis_manager = redis_manager
     if redis_client is None:
         print("[bold yellow][WARNING][/bold yellow] Redis connection failed. Rate limiting will be disabled.")
-        app.state.redis_manager = None
+        app.state.search_rate_limiter = None
+        app.state.overview_rate_limiter = None
         app.state.rate_limiter = None
-        
-    app.state.redis_manager = redis_manager
-    app.state.rate_limiter = RedisRateLimiter(redis_client, max_tokens=60, refill_rate=1, interval=1)
+    else:
+        app.state.search_rate_limiter = RedisRateLimiter(
+            redis_client,
+            max_tokens=60,
+            refill_rate=1,
+            interval=1,
+            key_prefix="sift:ratelimit:search:",
+        )
+        app.state.overview_rate_limiter = RedisRateLimiter(
+            redis_client,
+            max_tokens=10,
+            refill_rate=1,
+            interval=6,
+            key_prefix="sift:ratelimit:overview:",
+        )
+        app.state.rate_limiter = app.state.search_rate_limiter
     
     await db_manager.connect_and_init()
     app.state.vector_db = VectorDB()
