@@ -36,6 +36,7 @@ dependencies = [
     "numpy",
     "sentence-transformers",
     "langchain-text-splitters",
+    "groq",
 ]
 
 [project.optional-dependencies]
