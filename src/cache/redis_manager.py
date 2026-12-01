@@ -21,6 +21,8 @@ class RedisManager:
                 port= int(os.getenv('REDIS_PORT')),
                 password= os.getenv('REDIS_PASSWORD'),
                 db= int(os.getenv('REDIS_DB')),
+                ssl=True,
+                decode_responses=True,
             )
             
             await self.redis_client.ping()
