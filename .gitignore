@@ -30,12 +30,8 @@ htmlcov/
 !.env.example
 
 # Application-generated search data
-data/index/
-data/cache/
-data/downloads/
-data/raw/
-data/processed/
-data/
+data/*
+!data/seed_urls.txt
 
 # Editor and operating-system files
 .DS_Store
