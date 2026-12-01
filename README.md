@@ -1,24 +1,22 @@
 # Sift
 
-Sift is a modular, full-stack search engine built with Python, FastAPI, React 19, MongoDB, and Redis. It crawls web pages with `robots.txt` compliance, stores both positional keyword and vector indexes, then combines BM25 and semantic retrieval into one ranked result set.
-
-Alongside the live hybrid search path, the repository contains the foundations for grounded RAG/AI Overviews: retrieved chunks are deduplicated, constrained to a context budget, wrapped in an evidence-only prompt, and prepared for generation through Groq.
+Sift is a modular, full-stack search engine built with Python, FastAPI, React 19, MongoDB, and Redis. It crawls web pages with `robots.txt` compliance, stores both positional keyword and vector indexes, combines BM25 and semantic retrieval into one ranked result set, and serves grounded AI Overviews via Groq.
 
 ---
 
 ## Features
 
-- **Web Crawling & Discovery**: Breadth-first crawler with `robots.txt` adherence (`urllib.robotparser`), URL normalisation, tracking-parameter removal, retries, redirect/canonical reconciliation, and SHA-256 content-hash deduplication.
-- **Inverted Index with Positional Data**: Stores term frequencies, document frequencies, and word position lists (`positions`) in MongoDB to enable precise exact phrase search and proximity checks.
-- **BM25 Ranking Algorithm with Proximity Scoring**: Probabilistic relevance scoring with configurable parameters ($k_1 = 1.2, b = 0.75$), document length normalization, cached inverse document frequencies (IDF), and sliding-window term proximity bonuses (`proximity_weight = 2.0`) to boost documents where query terms appear closer together.
+- **Web Crawling & Discovery**: Breadth-first crawler with `robots.txt` adherence (`urllib.robotparser`), URL normalization, tracking-parameter removal, retries, redirect/canonical reconciliation, and SHA-256 content-hash deduplication.
+- **Inverted Index with Positional Data**: Stores term frequencies, document frequencies, and word position lists (`positions`) in MongoDB to enable exact phrase search and proximity checks.
+- **BM25 Ranking Algorithm with Proximity Scoring**: Probabilistic relevance scoring with configurable parameters ($k_1 = 1.2, b = 0.75$), document length normalization, cached inverse document frequencies (IDF), and sliding-window term proximity bonuses (`proximity_weight = 2.0`).
+- **Hybrid Retrieval**: The live `/search` path combines BM25 keyword results with semantic vector retrieval using reciprocal-rank fusion (RRF, $k = 60$), applying query operators and phrase verification to both candidate sets.
+- **Semantic Indexing**: Each page is split into 256-token chunks with a 40-token overlap (`RecursiveCharacterTextSplitter`), embedded with `intfloat/multilingual-e5-small` through `SentenceTransformer`, and stored in MongoDB for `$vectorSearch`.
+- **Grounded AI Overviews (`GET /overview`)**: Retrieves semantic chunks, verifies each chunk against indexed `Page` documents in MongoDB, deduplicates and token-budgets context (`ContextBuilder`, max 3,000 tokens), evaluates evidence sufficiency, applies an evidence-only prompt, and generates concise Markdown overviews with source citations through Groq (`AsyncGroq`).
 - **Redis Result Caching & Rate Limiting**:
-  - High-performance caching layer in Redis for search query responses and term data, keyed by query hash, BM25 parameters ($k_1, b$), proximity weight, and index version with automated cache recovery and connection health checks.
-  - Distributed token-bucket rate limiter (`RedisRateLimiter`) powered by atomic Lua scripts with client IP tracking, `429 Too Many Requests` responses (`Retry-After`, `X-RateLimit-Limit`, `X-RateLimit-Remaining` headers), and automatic fail-open resilience when Redis is unavailable.
-- **Search Latency & Performance Metrics**: Real-time server-side timing using high-resolution performance counters (`time_taken`), returned in API responses and surfaced cleanly in search summary views.
-- **Hybrid Retrieval**: The live `/search` path combines BM25 keyword results with semantic vector retrieval using reciprocal-rank fusion (RRF), so documents can surface through exact terms or semantic similarity.
-- **Semantic Indexing**: Each page is split into 256-token chunks with a 40-token overlap, embedded with `intfloat/multilingual-e5-small` through `SentenceTransformer`, and stored in MongoDB for `$vectorSearch`.
-- **RAG / AI Overview Foundation**: A retriever resolves vector chunks back to real pages, a context builder deduplicates and token-budgets source material, and an evidence-only prompt plus Groq adapter prepare grounded AI responses. The generation endpoint is not wired into the public API yet.
-- **Docker & Docker Compose Containerization**: Production-ready multi-service container setup (`Dockerfile` for backend, `Dockerfile` for frontend, and `docker-compose.yaml`) coordinating MongoDB 8.0, Redis 7 Alpine, the FastAPI search backend, and the React frontend with health checks, persistent volume storage, and seed URL dataset ingestion.
+  - **Search Cache**: Caches search responses in Redis keyed by query hash, index version, BM25 parameters ($k_1, b$), and proximity weight.
+  - **AI Overview Cache**: Caches successful AI Overview responses in Redis keyed by normalized query hash, `vector_index_version`, `model_version`, and `prompt_version` (configurable TTL via `OVERVIEW_CACHE_TTL`, default `3600`s).
+  - **Distributed Rate Limiting**: Token-bucket rate limiter (`RedisRateLimiter`) powered by atomic Lua scripts with per-IP tracking, `429 Too Many Requests` responses (`Retry-After`, `X-RateLimit-Limit`, `X-RateLimit-Remaining` headers), and fail-open resilience when Redis is unavailable. Separate limits protect `/search` (60 tokens, 1/s refill) and `/overview` (10 tokens, 1/6s refill).
+- **Search Latency & Performance Metrics**: Real-time server-side timing using `time.perf_counter()` (`time_taken`), returned in `/search` responses and displayed in the UI.
 - **Advanced Query Operators**:
   - Required terms (`+python`) and excluded terms (`-java`)
   - Exact phrase matching (`"machine learning"`)
@@ -26,17 +24,17 @@ Alongside the live hybrid search path, the repository contains the foundations f
   - Title filtering (`intitle:python`)
   - URL filtering (`inurl:wiki`)
   - Related term matching (`related:search`)
-- **Server-Side & Client-Side Pagination**: Full pagination support through `page` and `page_size` query parameters on the API, paired with a React pagination component supporting numeric navigation, smart gap calculation, and smooth scrolling.
-- **Index Integrity & Self-Repair**: Automated verification tools (`src/index_integrity.py`) to detect and heal missing postings or desynchronized index statistics.
-- **FastAPI REST API**: Search endpoint (`/search`) with pagination parameters, input validation, rate limiting, result caching, and interactive Swagger UI (`/docs`).
-- **Modern React Web Frontend**: Clean, responsive search UI built with React 19, Vite, and TypeScript located in [`frontend/`](frontend/). Features live query parsing, term highlighting, favicon resolution, breadcrumbs, modular component CSS, and skeleton loading states.
-- **Interactive Terminal CLI**: Built with `rich` for formatted results, clickable links, highlighted snippets, and interactive search loop.
+- **Server-Side & Client-Side Pagination**: Full pagination support through `page` and `page_size` query parameters on `/search`, paired with a React pagination component.
+- **Unified Indexing Pipeline & Integrity Tools**: `PageIndexingPipeline` coordinates BM25 and vector chunk indexing with `chunk_content_hash` tracking for incremental chunk backfills, alongside `src/index_integrity.py` for auditing and repairing index statistics.
+- **Docker & Docker Compose Containerization**: Multi-service container setup (`Dockerfile`, `frontend/Dockerfile`, `docker-compose.yaml`) coordinating MongoDB 8.0, Redis 7 Alpine, the FastAPI backend, and the React frontend.
+- **Modern React Web Frontend**: Responsive search UI built with React 19, TypeScript, Vite 8, and React Router 7 in [`frontend/`](frontend/), featuring live AI Overviews with source citations, query term highlighting, breadcrumbs, favicons, and dedicated 429/503 recovery screens.
+- **Interactive Terminal CLI**: Built with `rich` in `main.py` for crawling, chunk backfilling, full reindexing (`--refresh`, `--no-crawl`, `--reindex`), and interactive terminal search.
 
 ---
 
 ## Architecture
 
-Sift builds two indexes ahead of time and consults both for every search. Keyword and semantic rankings are fused only after query operators and phrase checks have been applied.
+Sift builds two indexes ahead of time and consults both for every search. Keyword and semantic rankings are fused after query operators and phrase checks have been applied.
 
 ```mermaid
 flowchart TB
@@ -60,26 +58,28 @@ flowchart TB
     BM25 --> RRF[Reciprocal-rank fusion]
     Semantic --> RRF
     RRF --> Snippets[Snippet generation]
-    Snippets --> Cache[(Redis cache)]
+    Snippets --> Cache[(Redis search cache)]
     Cache --> Response[Paginated API response]
   end
 ```
 
-### RAG / AI Overview pipeline
+### AI Overview Pipeline (`GET /overview`)
 
-The AI Overview modules reuse the semantic index rather than relying on ungrounded model knowledge:
+The AI Overview endpoint reuses the semantic vector index and enforces evidence grounding before calling Groq:
 
 ```mermaid
 flowchart LR
-  Query[Query] --> Retrieve[Vector chunk retrieval]
-  Retrieve --> Verify[Resolve chunks to indexed pages]
-  Verify --> Context[Deduplicate + context budget]
-  Context --> Prompt[Evidence-only prompt]
-  Prompt --> Groq[Groq generation adapter]
-  Groq --> Overview[Grounded overview + source metadata]
+  Query[Query] --> CacheCheck{Redis overview\ncache hit?}
+  CacheCheck -- Yes --> ReturnCached[Return cached AIOverviewResponse]
+  CacheCheck -- No --> Retrieve[Vector chunk retrieval\nlimit 50]
+  Retrieve --> Verify[Resolve chunks to MongoDB pages]
+  Verify --> Context[Deduplicate + token budget\nmax 3000 tokens]
+  Context --> Evaluate[Evaluate evidence sufficiency]
+  Evaluate -- Insufficient --> NoGen[Return status + reason]
+  Evaluate -- Sufficient --> Prompt[Evidence-only prompt]
+  Prompt --> Groq[Groq AsyncGroq generation]
+  Groq --> CacheSet[Cache in Redis + return overview & sources]
 ```
-
-This is an in-repository service layer, not a public endpoint yet: `AIOverviewService.generate` and an API route still need to be completed before the overview can be served end-to-end.
 
 ---
 
@@ -87,64 +87,75 @@ This is an in-repository service layer, not a public endpoint yet: `AIOverviewSe
 
 ```text
 Sift/
-├── .dockerignore            Root Docker build ignore rules
-├── Dockerfile               Backend Python/FastAPI container definition
-├── docker-compose.yaml      Multi-container orchestration (MongoDB, Redis, Backend, Frontend)
-├── app.py                   FastAPI server entry point and lifespan manager
-├── main.py                  CLI entry point for crawling, indexing, and interactive search
-├── pyproject.toml           Python package configuration and dependencies
-├── data/                    Seed data and crawl inputs
-│   └── seed_urls.txt        Seed URL corpus for crawling
+├── .dockerignore              Root Docker build ignore rules
+├── Dockerfile                 Backend Python/FastAPI container definition (python:3.14-slim)
+├── docker-compose.yaml        Multi-container orchestration (MongoDB, Redis, Backend, Frontend)
+├── app.py                     FastAPI server entry point and lifespan manager
+├── main.py                    CLI entry point for crawling, indexing, backfill, and interactive search
+├── pyproject.toml             Python package configuration and dependencies
+├── pyrefly.toml               Pyrefly type-checker configuration
+├── data/                      Seed data and crawl inputs
+│   └── seed_urls.txt          Seed URL corpus for crawling
 ├── src/
-│   ├── api/                 FastAPI web package
-│   │   ├── routes.py        HTTP route definitions (/search with pagination, rate limiting, and Redis cache)
-│   │   └── schemas.py       Pydantic request and response schemas (with latency tracking)
-│   ├── embeddings/          Text chunking and vector embedding generation
-│   │   ├── chunker.py       Sliding-window text chunker with token boundary and overlap control
-│   │   ├── model.py         SentenceTransformer multilingual embedding wrapper
-│   │   ├── generator.py     Batch embedding generator
-│   │   └── processor.py     Text processing pipeline for vector indexing
-│   ├── ai_overview/         Grounded RAG context and generation foundation
-│   │   ├── retriever.py     Retrieves chunks and resolves their source pages
-│   │   ├── context.py       Deduplicates chunks and builds a bounded context
-│   │   ├── prompt.py        Evidence-only overview prompt
-│   │   ├── llm.py           Groq generation adapter
-│   │   └── service.py       Coordinates overview retrieval and context building
-│   ├── cache.py             Redis search result caching and cache-key generation
-│   ├── crawler.py           Web crawler, robots.txt handler, and seed processor
-│   ├── document_parser.py   HTML parsing and SHA-256 content hashing
-│   ├── indexer.py           Inverted-index builder and delta updater
-│   ├── index_integrity.py   Index health auditing and automated repair
-│   ├── query_parser.py      Search syntax parser for terms, phrases, and operators
-│   ├── ranker.py            BM25 scoring, term proximity bonus, and IDF cache
-│   ├── ratelimiter.py       Redis Lua-based token-bucket rate limiter
-│   ├── results.py           Context-aware snippet extraction and terminal highlighting
-│   ├── retriever.py         Posting retrieval, candidate selection, and phrase verification
-│   ├── retrieval/           Keyword, semantic, hybrid and RRF retrieval paths
-│   ├── search.py            End-to-end query execution pipeline
-│   ├── stemmer.py           Porter stemmer integration
-│   └── tokenizer.py         Regex-based tokenization and normalization
-├── schemas/                 Beanie document models (MongoDB ODM)
-│   ├── chunk.py             Stored text chunks and dense embeddings
-│   ├── page.py              Page document schema (title, clean text, content hash)
-│   └── search_index.py      TermDocument, Posting, and IndexStats schemas
+│   ├── api/                   FastAPI web package
+│   │   ├── routes.py          HTTP route definitions (/search and /overview)
+│   │   └── schemas.py         Pydantic response schemas (SearchResponse, AIOverviewResponse)
+│   ├── ai_overview/           Grounded RAG pipeline for AI Overviews
+│   │   ├── citations.py       Extracts unique source titles and URLs from context
+│   │   ├── context.py         Deduplicates chunks and enforces a 3,000-token context budget
+│   │   ├── evaluator.py       Validates chunk usability and similarity score sufficiency
+│   │   ├── llm.py             Groq AsyncGroq client and generation wrapper
+│   │   ├── prompt.py          Evidence-only system and user prompt builder
+│   │   ├── retriever.py       Retrieves vector chunks and resolves them to MongoDB Page docs
+│   │   └── service.py         AIOverviewService orchestrating cache, retrieval, eval, and LLM
+│   ├── cache/                 Redis connection and caching package
+│   │   ├── redis_manager.py   Async Redis connection manager (SSL-enabled)
+│   │   ├── search_cache.py    Search result caching and cache-key generation
+│   │   └── overview_cache.py  AI Overview caching and versioned cache-key generation
+│   ├── embeddings/            Text chunking and vector embedding generation
+│   │   ├── chunker.py         Sliding-window text chunker (256 tokens, 40 overlap)
+│   │   ├── model.py           SentenceTransformer (intfloat/multilingual-e5-small) wrapper
+│   │   ├── generator.py       Batch embedding generator
+│   │   └── processor.py       Page chunking and embedding persistence pipeline
+│   ├── rate_limit/            Distributed rate limiting package
+│   │   └── ratelimiter.py     Redis Lua-based token-bucket rate limiter
+│   ├── retrieval/             Retrieval & ranking pipelines
+│   │   ├── keyword.py         BM25 keyword search orchestration
+│   │   ├── semantic.py        Vector similarity search via VectorDB
+│   │   ├── fusion.py          Reciprocal-rank fusion (RRF)
+│   │   └── hybrid.py          Combined keyword + semantic retrieval with operator & phrase checks
+│   ├── crawler.py             Web crawler, robots.txt handler, and seed processor
+│   ├── document_parser.py     HTML parsing and SHA-256 content hashing
+│   ├── indexer.py             Inverted-index builder and delta updater
+│   ├── indexing_pipeline.py   Unified BM25 + vector indexing pipeline (PageIndexingPipeline)
+│   ├── index_integrity.py     Index health auditing and automated repair
+│   ├── query_parser.py        Search syntax parser for terms, phrases, and operators
+│   ├── ranker.py              BM25 scoring, term proximity bonus, and IDF cache
+│   ├── results.py             Context-aware snippet extraction and terminal highlighting
+│   ├── retriever.py           Posting retrieval, operator filtering, and phrase verification
+│   ├── search.py              End-to-end query execution pipeline
+│   ├── stemmer.py             Porter stemmer integration
+│   └── tokenizer.py           Regex-based tokenization and normalization
+├── schemas/                   Beanie document models (MongoDB ODM)
+│   ├── chunk.py               Stored text chunks and dense embeddings
+│   ├── page.py                Page document schema (title, clean text, content & chunk hashes)
+│   └── search_index.py        TermDocument, Posting, and IndexStats schemas
 ├── storage/
-│   ├── mongodb.py           MongoDB connection lifecycle and Beanie initialization
-│   ├── redis.py             Redis connection manager and health check background task
-│   └── vectordb.py          MongoDB vector-search client
-├── frontend/                React 19 + TypeScript + Vite web interface
-│   ├── .dockerignore        Frontend Docker build ignore rules
-│   ├── Dockerfile           Frontend Node/Vite development container definition
-│   ├── src/
-│   │   ├── components/      AIOverview, Pagination, SearchBar, SearchResultItem, SearchResults
-│   │   ├── pages/           About, NotFound, Privacy, ServiceUnavailable, Terms, TooManyRequests
-│   │   ├── styles/          Component and page scoped CSS files
-│   │   ├── lib/             API client with rate limiting & error handling, query parser
-│   │   ├── types/           TypeScript interfaces (SearchResponse with time_taken, SearchResult, etc.)
-│   │   └── App.tsx          Main search interface state machine and routing layout
-│   ├── package.json         Frontend dependencies and build scripts
-│   └── README.md            Dedicated frontend documentation
-
+│   ├── mongodb.py             MongoDB connection lifecycle and Beanie initialization
+│   └── vectordb.py            MongoDB $vectorSearch client and chunk storage operations
+└── frontend/                  React 19 + TypeScript + Vite 8 web interface
+    ├── Dockerfile             Frontend Node/Vite development container definition
+    ├── vercel.json            Vercel SPA & API rewrite configuration
+    ├── public/                Static assets (favicon.svg, icons.svg, sift-search-logo.png)
+    ├── src/
+    │   ├── components/        AIOverview, Pagination, SearchBar, SearchResultItem, SearchResults
+    │   ├── pages/             About, NotFound, Privacy, ServiceUnavailable, Terms, TooManyRequests
+    │   ├── styles/            Component and page scoped CSS files
+    │   ├── lib/               API client (searchSift, getAIOverview, ApiError) and query parser
+    │   ├── types/             TypeScript interfaces (SearchResponse, AIOverviewResponse)
+    │   └── App.tsx            Main search interface state machine and routing layout
+    ├── package.json           Frontend dependencies and build scripts
+    └── README.md              Dedicated frontend documentation
 ```
 
 ---
@@ -170,19 +181,19 @@ Sift supports a Google-like search syntax:
 
 ## Getting Started
 
-You can run Sift using **Docker Compose** (recommended for a one-command full-stack setup) or set up the components **manually for local development**.
+You can run Sift using **Docker Compose** or set up the components **manually for local development**.
 
 ---
 
-### Option A: Quick Start with Docker Compose (Recommended)
+### Option A: Quick Start with Docker Compose
 
-Docker Compose orchestrates the entire four-service Sift stack:
+Docker Compose orchestrates the four-service Sift stack:
 
 | Service | Image / Build | Port | Description |
 |---|---|---|---|
 | `mongodb` | `mongo:8.0` | `27017:27017` | Document database with healthcheck and persistent volume `mongodb_data` |
-| `redis` | `redis:7-alpine` | `6379:6379` | In-memory cache for search queries with healthcheck |
-| `backend` | `./Dockerfile` (`python:3.14-slim`) | `8000:8000` | FastAPI application with Beanie ODM and Redis client |
+| `redis` | `redis:7-alpine` | `6379:6379` | In-memory cache and rate-limit store with healthcheck |
+| `backend` | `./Dockerfile` (`python:3.14-slim`) | `8000:8000` | FastAPI application with Beanie ODM, vector search, and Groq client |
 | `frontend` | `./frontend/Dockerfile` (`node:22-alpine`) | `5173:5173` | React 19 + Vite web interface bound to `0.0.0.0` |
 
 #### 1. Configure Environment
@@ -196,9 +207,13 @@ REDIS_HOST=localhost
 REDIS_PORT=6379
 REDIS_PASSWORD=
 REDIS_DB=0
+PORT=8000
+GROQ_API_KEY=your_groq_api_key
+GROQ_MODEL=llama-3.3-70b-versatile
+OVERVIEW_CACHE_TTL=3600
 ```
 
-*(When running inside Docker Compose, the `backend` container automatically overrides `MONGO_URI` to `mongodb://mongodb:27017/sift` and `REDIS_HOST` to `redis` via service discovery.)*
+> **Note:** `GROQ_API_KEY` and `GROQ_MODEL` are required on startup because `src/ai_overview/llm.py` initializes the `AsyncGroq` client when the API routes are imported. When running inside Docker Compose, `backend` automatically overrides `MONGO_URI` (`mongodb://mongodb:27017/sift`) and `REDIS_HOST` (`redis`). Note also that `RedisManager` connects with `ssl=True` by default for managed/TLS Redis deployments.
 
 #### 2. Build and Start the Stack
 
@@ -221,25 +236,19 @@ docker compose up -d --build
 
 #### 4. Run Crawler & CLI inside Docker
 
-To crawl seed pages and build the search index from inside the running backend container:
+To crawl new seed pages, backfill missing vectors, and open the interactive search shell:
 
 ```bash
 docker compose exec backend python main.py
 ```
 
-To force a re-crawl and refresh of existing indexed pages:
+Additional CLI flags:
 
-```bash
-docker compose exec backend python main.py --refresh
-```
+- `docker compose exec backend python main.py --refresh` — Re-crawl and re-index all seed URLs.
+- `docker compose exec backend python main.py --no-crawl` — Skip crawling and use the existing index as-is.
+- `docker compose exec backend python main.py --reindex` — Force BM25 and vector reindexing for every stored `Page` without crawling.
 
-#### 5. Run Tests inside Docker
-
-```bash
-docker compose exec backend pytest
-```
-
-#### 6. Stop the Stack
+#### 5. Stop the Stack
 
 ```bash
 docker compose down
@@ -258,11 +267,10 @@ docker compose down -v
 #### Prerequisites
 
 - **Python**: 3.11 or newer
-- **MongoDB**: 6.0+ (running locally or via `docker compose up -d mongodb`)
-- **Redis**: 7.0+ (running locally or via `docker compose up -d redis`)
+- **MongoDB**: Atlas or local MongoDB with `$vectorSearch` (`vector_index` on the `chunks` collection)
+- **Redis**: 7.0+ (or managed Redis with TLS)
 - **Node.js**: 18+ and npm (for running the React frontend)
-
----
+- **Groq API Key**: Required for AI Overview generation
 
 #### 1. Clone Repository & Setup Virtual Environment
 
@@ -273,8 +281,6 @@ python3 -m venv .venv
 source .venv/bin/activate
 ```
 
----
-
 #### 2. Install Python Dependencies
 
 Install Sift in editable mode with test dependencies:
@@ -283,82 +289,43 @@ Install Sift in editable mode with test dependencies:
 pip install -e ".[test]"
 ```
 
-Or install all runtime dependencies directly:
+*Note: Sift automatically downloads required NLTK tokenizers upon first run, and `SentenceTransformer` downloads `intfloat/multilingual-e5-small` on first embedding use.*
 
-```bash
-pip install fastapi uvicorn[standard] beanie motor pymongo redis python-dotenv beautifulsoup4 requests urllib3 rich nltk tldextract pydantic numpy sentence-transformers langchain-text-splitters groq pytest pytest-asyncio httpx
-```
+#### 3. Configure Environment Variables
 
-*Note: Sift automatically downloads required NLTK tokenizers upon first run.*
+Create a `.env` file in the repository root with your MongoDB, Redis, and Groq credentials (see the `.env` template above).
 
----
+#### 4. Run the Crawler & CLI
 
-#### 3. Start MongoDB & Redis
-
-If MongoDB and Redis are not running as system services, start just the databases with Docker:
-
-```bash
-docker compose up -d mongodb redis
-```
-
-Or start them individually:
-
-```bash
-docker run -d --name sift-mongodb -p 27017:27017 mongo:8.0
-docker run -d --name sift-redis -p 6379:6379 redis:7-alpine
-```
-
----
-
-#### 4. Configure Environment Variables
-
-Create a `.env` file in the repository root:
-
-```env
-MONGO_URI=mongodb://localhost:27017/sift
-DATABASE_NAME=sift
-REDIS_HOST=localhost
-REDIS_PORT=6379
-REDIS_PASSWORD=
-REDIS_DB=0
-```
-
----
-
-#### 5. Run the Crawler & CLI
-
-To crawl seed pages, build the index, and launch the interactive terminal search shell:
+To crawl seed pages, build both indexes, backfill any missing vector chunks, and launch the interactive terminal search shell:
 
 ```bash
 python main.py
 ```
 
-To force a re-crawl and refresh of existing seed URLs:
+Available flags:
 
-```bash
-python main.py --refresh
-```
+- `python main.py --refresh` — Re-crawl and re-index existing seed URLs.
+- `python main.py --no-crawl` — Skip crawling and query the existing index directly.
+- `python main.py --reindex` — Force full BM25 and vector reindexing of all stored pages without crawling.
 
 Type `exit`, `quit`, or press `Ctrl-C` to exit the CLI loop.
 
----
+#### 5. Run the FastAPI REST Server
 
-#### 6. Run the FastAPI REST Server
-
-Start the API server:
+Start the API server on port `8000`:
 
 ```bash
 uvicorn app:app --reload
 ```
-*(or run `python app.py`)*
+
+*(Running `python app.py` directly listens on `0.0.0.0` using the `PORT` environment variable, defaulting to `8080`.)*
 
 - **API Base**: [http://localhost:8000](http://localhost:8000)
 - **Interactive Swagger Docs**: [http://localhost:8000/docs](http://localhost:8000/docs)
 - **Alternative ReDoc**: [http://localhost:8000/redoc](http://localhost:8000/redoc)
 
----
-
-#### 7. Run the React Frontend Web UI
+#### 6. Run the React Frontend Web UI
 
 In a separate terminal window:
 
@@ -369,16 +336,6 @@ npm run dev
 ```
 
 Open your browser to **[http://localhost:5173](http://localhost:5173)** to access the web search interface. See [`frontend/README.md`](frontend/README.md) for full frontend documentation.
-
----
-
-#### 8. Run Automated Tests
-
-Run the test suite using `pytest`:
-
-```bash
-pytest
-```
 
 ---
 
@@ -418,13 +375,13 @@ Host: 127.0.0.1:8000
       "title": "Python (programming language) - Wikipedia",
       "url": "https://en.wikipedia.org/wiki/Python_(programming_language)",
       "snippet": "Python is a high-level, general-purpose programming language. Its design philosophy emphasizes code readability...",
-      "score": 14.8219
+      "score": 0.0328
     },
     {
       "title": "Programming language - Wikipedia",
       "url": "https://en.wikipedia.org/wiki/Programming_language",
       "snippet": "A programming language is a system of notation for writing computer programs...",
-      "score": 9.4031
+      "score": 0.0161
     }
   ]
 }
@@ -436,9 +393,59 @@ Host: 127.0.0.1:8000
 |---|---|---|
 | `400 Bad Request` | Empty query after trimming | `"Search query cannot be empty."` |
 | `422 Unprocessable Entity` | Parameter validation failure | Query missing, `page < 1`, or `page_size` out of bounds |
-| `429 Too Many Requests` | Token bucket rate limit exceeded | `"Too many requests. Please try again later."` (includes `Retry-After`, `X-RateLimit-Limit`, and `X-RateLimit-Remaining` headers) |
+| `429 Too Many Requests` | Token bucket rate limit exceeded (60 req burst, 1 req/s) | `"Too many requests. Please try again later."` (includes `Retry-After`, `X-RateLimit-Limit`, `X-RateLimit-Remaining`) |
 | `503 Service Unavailable` | DB connection failure or missing index | `"Search service is temporarily unavailable."` / `"Search index is not available."` |
 | `500 Internal Server Error` | Unexpected processing error | `"An unexpected error occurred while searching."` |
+
+---
+
+### `GET /overview`
+
+Generates a grounded AI Overview for the query using semantic chunk retrieval, evidence evaluation, and Groq LLM generation, with Redis caching.
+
+#### Query Parameters
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `q` | `string` | **Yes** | — | Search query string (minimum length 1) |
+
+#### Example Request
+
+```http
+GET /overview?q=python+programming HTTP/1.1
+Host: 127.0.0.1:8000
+```
+
+#### Example Response (`200 OK`)
+
+```json
+{
+  "status": "GENERATED_SUCCESSFULLY",
+  "reason": null,
+  "overview": "**Python** is a high-level, general-purpose programming language...",
+  "sources": [
+    {
+      "title": "Python (programming language) - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Python_(programming_language)"
+    }
+  ]
+}
+```
+
+Possible `status` values:
+- `GENERATED_SUCCESSFULLY`
+- `NOT_GENERATED_DUE_TO_INSUFFICIENT_EVIDENCE`
+- `NOT_GENERATED_DUE_TO_LLM_ERROR`
+- `NOT_GENERATED_DUE_TO_EMPTY_QUERY`
+- `NOT_GENERATED_DUE_TO_RETRIEVAL_ERROR`
+
+#### Error Responses
+
+| Status Code | Reason | Detail |
+|---|---|---|
+| `422 Unprocessable Entity` | Missing or empty `q` parameter | FastAPI validation error |
+| `429 Too Many Requests` | Overview rate limit exceeded (10 req burst, 1 req/6s) | `"Too many requests. Please try again later."` (includes `Retry-After`, `X-RateLimit-Limit`, `X-RateLimit-Remaining`) |
+| `500 Internal Server Error` | Unexpected overview service failure | `"AI Overview service is temporarily unavailable."` |
 
 ---
 
