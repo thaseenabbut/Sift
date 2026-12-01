@@ -1,0 +1,15 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "api.siftsearch.xyz"
+        }
+      ],
+      "destination": "https://sift-786057754887.asia-south1.run.app/:path*"
+    }
+  ]
+}
