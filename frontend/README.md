@@ -82,7 +82,7 @@ frontend/
 │   │   ├── privacy.tsx            Privacy policy page
 │   │   ├── service-unavailable.tsx 503 Service unavailable screen with retry
 │   │   ├── terms.tsx              Terms of service page
-│   │   └── too-many-requests.tsx  429 Too many requests screen with countdown timer
+│   │   └── too-many-requests.tsx  429 Too many requests page
 │   ├── styles/             Component-scoped and page-scoped stylesheets
 │   │   ├── AIOverview.css          AI Overview loading, Markdown, Sources dialog, and error states
 │   │   ├── about.css              About page styling
