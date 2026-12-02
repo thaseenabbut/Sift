@@ -514,6 +514,32 @@
   margin: 0 0 6px;
 }
 
+.about-footer-credit {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--ink-soft);
+}
+
+.about-footer-credit a {
+  display: inline-flex;
+  align-items: center;
+  color: var(--ink-soft);
+  text-decoration: none;
+  transition: color 0.15s;
+}
+
+.about-footer-credit a:hover {
+  color: var(--accent);
+}
+
+.about-footer-credit svg {
+  width: 15px;
+  height: 15px;
+}
+
 .about-footer-nav {
   display: flex;
   gap: 24px;

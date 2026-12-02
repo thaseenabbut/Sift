@@ -578,9 +578,9 @@ export function About() {
           </h1>
           <div className="about-hero-desc">
             <p>
-              Sift is an open-source search engine built from scratch — from the
+              Sift is an open-source search engine built from scratch from the
               web crawler and inverted index to hybrid retrieval with RAG-powered
-              AI Overviews. Every piece is handcrafted, nothing is a black box.
+              AI Overviews.
             </p>
           </div>
           <a
@@ -607,7 +607,7 @@ export function About() {
               Sift began as an effort to understand and build search technology from
               the ground up. Rather than relying on existing search APIs or
               third-party indexes, Sift develops its own search pipeline from
-              crawling the web to returning ranked results — and now, to generating
+              crawling the web to returning ranked results and now, to generating
               AI-powered answers grounded in those results.
             </p>
             <p>
@@ -758,6 +758,32 @@ export function About() {
         <div className="about-footer-inner">
           <div className="about-footer-brand">
             <p className="about-footer-wordmark">Sift</p>
+            <div className="about-footer-credit">
+              <span>Created by thaseenabbut</span>
+              <a
+                href="https://github.com/thaseenabbut"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="GitHub"
+                title="GitHub"
+              >
+                <GitHubIcon />
+              </a>
+              <a
+                href="https://x.com/thaseenabbut"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="X"
+                title="X"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    fill="currentColor"
+                    d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"
+                  />
+                </svg>
+              </a>
+            </div>
           </div>
 
           <nav className="about-footer-nav" aria-label="Footer">
