@@ -5,6 +5,8 @@ import './index.css'
 import App from './App.tsx'
 import { About } from './pages/about.tsx'
 import { NotFound } from './pages/not-found.tsx'
+import { Privacy } from './pages/privacy.tsx'
+import { Terms } from './pages/terms.tsx'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -13,8 +15,8 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/" element={<App />} />
         <Route path="/search" element={<App />} />
         <Route path="/about" element={<About />} />
-        <Route path="/privacy" element={<div>Privacy</div>} />
-        <Route path="/terms" element={<div>Terms</div>} />
+        <Route path="/privacy" element={<Privacy />} />
+        <Route path="/terms" element={<Terms />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </BrowserRouter>

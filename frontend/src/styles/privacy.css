@@ -1,0 +1,477 @@
+/* ── Privacy page ─────────────────────────────────────
+   Uses the same tokens as the rest of Sift (--ink, --accent, --line,
+   --font-display, ...), which come from the .sift wrapper. */
+
+/* ---------- Top bar and title ---------- */
+.privacy-page {
+  overflow-x: clip;
+}
+
+.privacy-topwrap {
+  border-bottom: 1px solid var(--line);
+}
+
+.privacy-top,
+.privacy-hero,
+.privacy-layout {
+  width: 100%;
+  max-width: 1080px;
+  margin: 0 auto;
+}
+
+.privacy-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 24px;
+}
+
+.privacy-logo {
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 2.25rem;
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  line-height: 1;
+  text-decoration: none;
+}
+
+.privacy-back {
+  color: var(--accent);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.privacy-back:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.privacy-hero {
+  padding: 64px 24px 0;
+}
+
+.privacy-hero-inner {
+  padding-bottom: 48px;
+  border-bottom: 1px solid var(--line);
+}
+
+.privacy-eyebrow {
+  margin: 0 0 12px;
+  color: var(--accent);
+  font-family: var(--font-code);
+  font-size: 0.8125rem;
+  letter-spacing: 0.04em;
+}
+
+.privacy-hero h1 {
+  margin: 0 0 14px;
+  font-family: var(--font-display);
+  font-size: clamp(2.5rem, 7vw, 4rem);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.05;
+}
+
+.privacy-meta {
+  margin: 0 0 22px;
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+}
+
+.privacy-lead {
+  max-width: 62ch;
+  margin: 0 0 16px;
+  font-size: 1.25rem;
+  line-height: 1.6;
+  overflow-wrap: break-word;
+}
+
+.privacy-lead a {
+  color: var(--accent);
+}
+
+.privacy-intro {
+  max-width: 62ch;
+  margin: 0;
+  font-size: 1.0625rem;
+  line-height: 1.7;
+  color: var(--ink-soft);
+}
+
+/* ---------- Two columns: contents + article ---------- */
+.privacy-layout {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: 64px;
+  padding: 48px 24px 96px;
+}
+
+.privacy-toc {
+  position: sticky;
+  top: 24px;
+  align-self: start;
+  max-height: calc(100svh - 48px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+
+.privacy-toc-label {
+  margin: 0 0 14px;
+  color: var(--ink-soft);
+  font-family: var(--font-code);
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.privacy-toc-wrap {
+  position: relative;
+  padding-left: 16px;
+}
+
+/* The scroll progress track and its filled part. */
+.privacy-rail {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 0;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--line);
+}
+
+.privacy-fill {
+  display: block;
+  width: 100%;
+  height: 0;
+  border-radius: 2px;
+  background: var(--accent);
+  transition: height 0.12s linear;
+}
+
+.privacy-toc ol {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.privacy-toc a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+  line-height: 1.3;
+  text-decoration: none;
+  transition: background-color 0.15s, color 0.15s;
+}
+
+.privacy-toc a:hover {
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+  color: var(--ink);
+}
+
+.privacy-toc a.active {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.privacy-toc a.active .privacy-icon {
+  color: var(--accent);
+}
+
+.privacy-toc a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.privacy-icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ---------- Article ---------- */
+.privacy-article {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.privacy-sec {
+  padding: 52px 0 4px;
+  border-top: 1px solid var(--line);
+  scroll-margin-top: 24px;
+}
+
+.privacy-sec:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.privacy-num {
+  display: block;
+  margin: 0 0 10px;
+  color: var(--ink-soft);
+  font-family: var(--font-code);
+  font-size: 0.8125rem;
+}
+
+.privacy-sec h2 {
+  margin: 0 0 18px;
+  font-family: var(--font-display);
+  font-size: clamp(1.5rem, 3vw, 1.875rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.privacy-sec h3 {
+  margin: 28px 0 8px;
+  font-family: var(--font-display);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.privacy-sec p,
+.privacy-sec li {
+  max-width: 68ch;
+  font-size: 1.0625rem;
+  line-height: 1.75;
+}
+
+.privacy-sec p {
+  margin: 0 0 18px;
+}
+
+.privacy-sec ul {
+  margin: 0 0 18px;
+  padding-left: 22px;
+}
+
+.privacy-sec li {
+  margin-bottom: 8px;
+}
+
+.privacy-sec li::marker {
+  color: var(--ink-soft);
+}
+
+.privacy-sec a {
+  color: var(--accent);
+}
+
+/* Notes-to-self from the draft. Only rendered in development. */
+.privacy-draft {
+  max-width: 68ch;
+  margin: 0 0 18px;
+  padding: 14px 16px;
+  border: 1px dashed var(--ink-soft);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ink) 3%, transparent);
+}
+
+.privacy-draft-tag {
+  display: block;
+  margin: 0 0 6px;
+  color: var(--ink-soft);
+  font-family: var(--font-code);
+  font-size: 0.75rem;
+}
+
+.privacy-draft p,
+.privacy-draft li {
+  margin: 0 0 8px;
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+
+.privacy-draft ul {
+  margin: 0 0 8px;
+}
+
+.privacy-draft > :last-child {
+  margin-bottom: 0;
+}
+
+.privacy-hero-inner .privacy-draft {
+  margin-top: 24px;
+}
+
+/* ---------- Narrow screens: contents become a sticky strip of chips ---------- */
+@media (max-width: 900px) {
+  .privacy-hero {
+    padding-top: 40px;
+  }
+
+  .privacy-hero-inner {
+    padding-bottom: 32px;
+  }
+
+  .privacy-layout {
+    grid-template-columns: 1fr;
+    gap: 0;
+    padding-top: 0;
+  }
+
+  .privacy-toc {
+    z-index: 5;
+    top: 0;
+    max-height: none;
+    margin: 0 -24px;
+    padding: 10px 24px;
+    overflow: visible;
+    background: var(--bg);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .privacy-toc-label,
+  .privacy-rail {
+    display: none;
+  }
+
+  .privacy-toc-wrap {
+    padding: 0;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .privacy-toc-wrap::-webkit-scrollbar {
+    display: none;
+  }
+
+  .privacy-toc ol {
+    display: flex;
+    gap: 8px;
+  }
+
+  .privacy-toc a {
+    padding: 8px 14px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    font-size: 0.875rem;
+    white-space: nowrap;
+  }
+
+  .privacy-toc a.active {
+    border-color: var(--accent);
+  }
+
+  .privacy-article {
+    padding-top: 28px;
+  }
+
+  .privacy-sec {
+    scroll-margin-top: 68px;
+  }
+
+  .privacy-layout {
+    padding-bottom: 48px;
+  }
+
+  /* Unpin the floating footer on narrow screens so it never overlaps text. */
+  .privacy-page .site-footer {
+    position: static;
+    width: 100%;
+    padding: 20px 24px calc(24px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line);
+  }
+
+  .privacy-page .footer-links {
+    justify-content: center;
+    gap: 16px;
+  }
+
+  .privacy-page .footer-links a {
+    padding: 6px 4px;
+    font-size: 0.875rem;
+  }
+}
+
+@media (max-width: 560px) {
+  .privacy-top,
+  .privacy-hero,
+  .privacy-layout {
+    padding-left: max(16px, env(safe-area-inset-left));
+    padding-right: max(16px, env(safe-area-inset-right));
+  }
+
+  .privacy-top {
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+
+  .privacy-logo {
+    font-size: 1.875rem;
+  }
+
+  .privacy-back {
+    padding: 6px 0;
+  }
+
+  .privacy-hero {
+    padding-top: 28px;
+  }
+
+  .privacy-hero-inner {
+    padding-bottom: 24px;
+  }
+
+  .privacy-hero h1 {
+    font-size: clamp(2rem, 9vw, 2.75rem);
+  }
+
+  .privacy-lead {
+    font-size: 1.0625rem;
+    line-height: 1.55;
+  }
+
+  .privacy-intro,
+  .privacy-sec p,
+  .privacy-sec li {
+    font-size: 0.96875rem;
+    line-height: 1.65;
+  }
+
+  .privacy-sec {
+    padding: 36px 0 4px;
+  }
+
+  .privacy-sec h2 {
+    margin-bottom: 14px;
+  }
+
+  .privacy-toc {
+    margin: 0 calc(-1 * max(16px, env(safe-area-inset-left)));
+    padding: 10px max(16px, env(safe-area-inset-left));
+  }
+
+  .privacy-page .site-footer {
+    padding-left: max(16px, env(safe-area-inset-left));
+    padding-right: max(16px, env(safe-area-inset-right));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .privacy-fill,
+  .privacy-toc a {
+    transition: none;
+  }
+}
