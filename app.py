@@ -8,6 +8,7 @@ from rich import print
 
 from src.api.routes import router
 from src.cache.redis_manager import RedisManager
+from src.embeddings.model import load_embedding_model
 from src.rate_limit.ratelimiter import RedisRateLimiter
 from storage.mongodb import DatabaseManager
 from storage.vectordb import VectorDB
@@ -42,7 +43,8 @@ async def lifespan(app: FastAPI):
             key_prefix="sift:ratelimit:overview:",
         )
         app.state.rate_limiter = app.state.search_rate_limiter
-    
+        
+    app.state.embedding_model = load_embedding_model()
     await db_manager.connect_and_init()
     app.state.vector_db = VectorDB()
     print("[bold green][API READY][/bold green] Sift API is accepting requests on port 8000")

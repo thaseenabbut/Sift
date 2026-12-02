@@ -1,6 +1,9 @@
 # here it loads the model and convert text into numerical vector embeddings
 
+import time
+
 import numpy as np
+from rich import print
 from sentence_transformers import SentenceTransformer
 
 MODEL_NAME = "intfloat/multilingual-e5-small"
@@ -13,6 +16,17 @@ def get_model() -> SentenceTransformer:
     if _model is None:
         _model = SentenceTransformer(MODEL_NAME)
     return _model
+
+def load_embedding_model() -> SentenceTransformer:
+    print(f"[bold blue][EMBEDDING MODEL][/bold blue] Loading {MODEL_NAME}...")
+    
+    start = time.perf_counter()
+    model = get_model()
+    elapsed = time.perf_counter() - start
+    
+    print(f"[bold blue][EMBEDDING MODEL][/bold blue] Loaded successfully in {elapsed:.2f} seconds.")
+    
+    return model
 
 def validate_text(text: str) -> str:
     if not isinstance(text, str) or not text.strip():
