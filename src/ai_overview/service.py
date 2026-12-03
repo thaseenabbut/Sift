@@ -7,7 +7,11 @@ from src.ai_overview.citations import get_citations
 from src.ai_overview.context import ContextBuilder
 from src.ai_overview.evaluator import evaluate_evidence
 from src.ai_overview.llm import MODEL_VERSION, generate
-from src.ai_overview.prompt import PROMPT_VERSION, build_messages
+from src.ai_overview.prompt import (
+    INSUFFICIENT_EVIDENCE_MARKER,
+    PROMPT_VERSION,
+    build_messages,
+)
 from src.ai_overview.retriever import retrieve_chunks
 from src.api.schemas import AIOverviewResponse
 from src.cache.overview_cache import (
@@ -21,6 +25,12 @@ from src.cache.redis_manager import RedisManager
 from storage.vectordb import VectorDB
 
 logger = logging.getLogger(__name__)
+
+
+def _is_insufficient_evidence_response(overview: str) -> bool:
+    cleaned = overview.strip().strip("`\"'.").strip()
+    marker = INSUFFICIENT_EVIDENCE_MARKER.strip(".")
+    return cleaned == marker or overview.strip().startswith(marker)
 
 
 class AIOverviewService:
@@ -106,6 +116,7 @@ class AIOverviewService:
             context=context,
             chunks=chunks,
         )
+        
         if not evaluation["sufficient"]:
             return AIOverviewResponse(
                 status="NOT_GENERATED_DUE_TO_INSUFFICIENT_EVIDENCE",
@@ -121,6 +132,14 @@ class AIOverviewService:
             return AIOverviewResponse(
                 status="NOT_GENERATED_DUE_TO_LLM_ERROR",
                 reason=evaluation["reason"],
+                overview=None,
+                sources=[],
+            )
+
+        if _is_insufficient_evidence_response(overview):
+            return AIOverviewResponse(
+                status="NOT_GENERATED_DUE_TO_INSUFFICIENT_EVIDENCE",
+                reason="LLM_INSUFFICIENT_EVIDENCE",
                 overview=None,
                 sources=[],
             )

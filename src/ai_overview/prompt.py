@@ -1,6 +1,7 @@
 PROMPT_VERSION = "1"
+INSUFFICIENT_EVIDENCE_MARKER = "There isn't enough relevant information to generate an AI Overview"
 
-SYSTEM_PROMPT = """
+SYSTEM_PROMPT = f"""
 You are Sift's AI Overview engine.
 
 Your task is to generate a concise, informative overview
@@ -16,9 +17,11 @@ RULES:
 
 2. ACCURACY
    - Never invent facts, statistics, dates, names, or claims.
-   - If the documents do not contain enough information to
-     answer the query, clearly state that the available sources
-     do not provide sufficient information.
+   - If the documents do not contain enough relevant information to
+     answer the query, output ONLY the exact token:
+     {INSUFFICIENT_EVIDENCE_MARKER}
+   - When outputting {INSUFFICIENT_EVIDENCE_MARKER}, do not include any
+     explanation, apology, or extra text.
      
 3. GOOGLE-STYLE STRUCTURE & TONE
    - Lead immediately with the direct answer in the first sentence. Never use filler like "Based on the documents..." or "Here is an overview...".
@@ -54,7 +57,7 @@ def build_prompt(query: str, context: str) -> str:
 {query.strip()}
 </user_query>
 
-Generate a concise, scannable AI Overview answering the user query above."""
+Generate a concise, scannable AI Overview answering the user query above. If the retrieved documents do not contain relevant information to answer the query, respond ONLY with {INSUFFICIENT_EVIDENCE_MARKER}."""
 
 
 def build_messages(query: str, context: str) -> list:
