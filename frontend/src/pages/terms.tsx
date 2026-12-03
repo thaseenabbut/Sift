@@ -139,9 +139,9 @@ function renderBlock(block: Block, index: number) {
 
 export function Terms() {
   const [activeId, setActiveId] = useState(SECTIONS[0].id)
+  const [tocOpen, setTocOpen] = useState(false)
   const tocRef = useRef<HTMLElement>(null)
   const wrapRef = useRef<HTMLDivElement>(null)
-  const fillRef = useRef<HTMLSpanElement>(null)
   const articleRef = useRef<HTMLElement>(null)
 
   useEffect(() => {
@@ -155,22 +155,20 @@ export function Terms() {
     const update = () => {
       queued = false
       const article = articleRef.current
-      const fill = fillRef.current
-      if (!article || !fill) return
+      const toc = tocRef.current
+      if (!article || !toc) return
 
       // 0 at the top of the article, 1 once its bottom reaches the screen bottom.
       const viewportHeight = window.innerHeight
       const rect = article.getBoundingClientRect()
       const scrollable = rect.height - viewportHeight
       const progress = scrollable > 0 ? Math.min(1, Math.max(0, -rect.top / scrollable)) : 1
-      fill.style.height = `${progress * 100}%`
+      toc.style.setProperty('--progress', String(progress))
 
-      // The current section is the last one whose top has reached the reading focus line (~upper third).
-      const focusY = Math.min(260, viewportHeight * 0.32)
       let index = 0
       SECTIONS.forEach((section, i) => {
         const el = document.getElementById(section.id)
-        if (el && el.getBoundingClientRect().top <= focusY) index = i
+        if (el && el.getBoundingClientRect().top <= 140) index = i
       })
       const atBottom = viewportHeight + window.scrollY >= document.documentElement.scrollHeight - 2
       if (atBottom) index = SECTIONS.length - 1
@@ -200,25 +198,43 @@ export function Terms() {
     const link = toc?.querySelector<HTMLElement>('a[aria-current="location"]')
     if (!toc || !wrap || !link) return
 
+    // scrolling box is the sidebar on large screens and the dropdown on small ones.
+    const box = window.matchMedia('(max-width: 900px)').matches ? wrap : toc
     const l = link.getBoundingClientRect()
-    const b = toc.getBoundingClientRect()
-    if (l.top < b.top) toc.scrollTop -= b.top - l.top
-    else if (l.bottom > b.bottom) toc.scrollTop += l.bottom - b.bottom
+    const b = box.getBoundingClientRect()
+    if (l.top < b.top) box.scrollTop -= b.top - l.top
+    else if (l.bottom > b.bottom) box.scrollTop += l.bottom - b.bottom
+  }, [activeId, tocOpen])
 
-    // On small screens the list is a horizontal strip: centre the current chip.
-    if (wrap.scrollWidth > wrap.clientWidth) {
-      const w = wrap.getBoundingClientRect()
-      wrap.scrollLeft += l.left - w.left - (w.width - l.width) / 2
+  // closing the dorpdown when you click outside it
+  useEffect(() => {
+    if (!tocOpen) return
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setTocOpen(false)
     }
-  }, [activeId])
+    const onPointerDown = (event: PointerEvent) => {
+      if (tocRef.current && !tocRef.current.contains(event.target as Node)) setTocOpen(false)
+    }
+    document.addEventListener('keydown', onKeyDown)
+    document.addEventListener('pointerdown', onPointerDown)
+    return () => {
+      document.removeEventListener('keydown', onKeyDown)
+      document.removeEventListener('pointerdown', onPointerDown)
+    }
+  }, [tocOpen])
 
   const handleTocClick = (event: MouseEvent<HTMLAnchorElement>, id: string) => {
     event.preventDefault()
+    setTocOpen(false)
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     document
       .getElementById(id)
       ?.scrollIntoView({ block: 'start', behavior: reduceMotion ? 'auto' : 'smooth' })
   }
+
+  const activeIndex = Math.max(0, SECTIONS.findIndex((section) => section.id === activeId))
+  const activeSection = SECTIONS[activeIndex]
 
   return (
     <div className="sift terms-page">
@@ -244,11 +260,32 @@ export function Terms() {
       </header>
 
       <div className="terms-layout">
-        <nav className="terms-toc" ref={tocRef} aria-label="On this page">
+        <nav className="terms-toc" ref={tocRef} aria-label="On this page" data-open={tocOpen}>
+          { /* in mobile view, a button to toggle the table of contents is displayed. */ }
+          <button
+            type="button"
+            className="terms-toc-toggle"
+            aria-expanded={tocOpen}
+            aria-controls="terms-toc-list"
+            onClick={() => setTocOpen((open) => !open)}
+          >
+            <span className="terms-toc-current">
+              <Icon name={activeSection.icon} />
+              <span className="terms-toc-current-text">{activeSection.title}</span>
+            </span>
+            <span className="terms-toc-count">
+              {activeIndex + 1}/{SECTIONS.length}
+            </span>
+            <svg className="terms-icon terms-chevron" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </button>
+          <span className="terms-progress" aria-hidden="true" />
+
           <p className="terms-toc-label">On this page</p>
-          <div className="terms-toc-wrap" ref={wrapRef}>
+          <div className="terms-toc-wrap" id="terms-toc-list" ref={wrapRef}>
             <span className="terms-rail" aria-hidden="true">
-              <span className="terms-fill" ref={fillRef} />
+              <span className="terms-fill" />
             </span>
             <ol>
               {SECTIONS.map((section) => {

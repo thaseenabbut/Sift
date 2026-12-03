@@ -3,12 +3,12 @@
    --font-display, ...), which come from the .sift wrapper. */
 
 /* ---------- Top bar and title ---------- */
-.privacy-page {
-  overflow-x: clip;
-}
-
 .privacy-topwrap {
   border-bottom: 1px solid var(--line);
+}
+
+.privacy-page {
+  -webkit-text-size-adjust: 100%; /* stops iPhone Safari from inflating text */
 }
 
 .privacy-top,
@@ -85,11 +85,6 @@
   margin: 0 0 16px;
   font-size: 1.25rem;
   line-height: 1.6;
-  overflow-wrap: break-word;
-}
-
-.privacy-lead a {
-  color: var(--accent);
 }
 
 .privacy-intro {
@@ -147,7 +142,7 @@
 .privacy-fill {
   display: block;
   width: 100%;
-  height: 0;
+  height: calc(var(--progress, 0) * 100%);
   border-radius: 2px;
   background: var(--accent);
   transition: height 0.12s linear;
@@ -209,6 +204,12 @@
 .privacy-article {
   min-width: 0;
   overflow-wrap: break-word;
+}
+
+/* Only used on small screens (see the media query below). */
+.privacy-toc-toggle,
+.privacy-progress {
+  display: none;
 }
 
 .privacy-sec {
@@ -313,7 +314,7 @@
   margin-top: 24px;
 }
 
-/* ---------- Narrow screens: contents become a sticky strip of chips ---------- */
+/* ---------- Small screens: a compact bar that opens a list ---------- */
 @media (max-width: 900px) {
   .privacy-hero {
     padding-top: 40px;
@@ -323,18 +324,26 @@
     padding-bottom: 32px;
   }
 
+  /* A normal block layout instead of a grid: a sticky bar only stays stuck
+     while the whole article scrolls if its parent is as tall as the article. */
   .privacy-layout {
-    grid-template-columns: 1fr;
-    gap: 0;
-    padding-top: 0;
+    display: block;
+    padding: 0 0 72px;
+  }
+
+  .privacy-article {
+    padding: 32px 24px 0;
+  }
+
+  .privacy-sec {
+    scroll-margin-top: 72px; /* clears the sticky bar */
   }
 
   .privacy-toc {
-    z-index: 5;
+    position: sticky;
     top: 0;
+    z-index: 20;
     max-height: none;
-    margin: 0 -24px;
-    padding: 10px 24px;
     overflow: visible;
     background: var(--bg);
     border-bottom: 1px solid var(--line);
@@ -345,133 +354,123 @@
     display: none;
   }
 
-  .privacy-toc-wrap {
-    padding: 0;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
-  }
-
-  .privacy-toc-wrap::-webkit-scrollbar {
-    display: none;
-  }
-
-  .privacy-toc ol {
+  .privacy-toc-toggle {
     display: flex;
-    gap: 8px;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 52px;
+    padding: 0 24px;
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
   }
 
-  .privacy-toc a {
-    padding: 8px 14px;
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    font-size: 0.875rem;
+  .privacy-toc-toggle:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+
+  .privacy-toc-current {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 10px;
+    min-width: 0; /* lets a long title shrink and truncate */
+    color: var(--accent);
+  }
+
+  .privacy-toc-current-text {
+    overflow: hidden;
+    color: var(--ink);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  .privacy-toc a.active {
-    border-color: var(--accent);
+  .privacy-toc-count {
+    flex: none;
+    color: var(--ink-soft);
+    font-family: var(--font-code);
+    font-size: 0.75rem;
   }
 
-  .privacy-article {
-    padding-top: 28px;
+  .privacy-chevron {
+    transition: transform 0.2s;
   }
 
-  .privacy-sec {
-    scroll-margin-top: 68px;
+  .privacy-toc[data-open='true'] .privacy-chevron {
+    transform: rotate(180deg);
   }
 
-  .privacy-layout {
-    padding-bottom: 48px;
+  /* Thin reading-progress line along the bottom edge of the bar. */
+  .privacy-progress {
+    position: absolute;
+    bottom: -1px;
+    left: 0;
+    display: block;
+    width: calc(var(--progress, 0) * 100%);
+    height: 2px;
+    background: var(--accent);
   }
 
-  /* Unpin the floating footer on narrow screens so it never overlaps text. */
-  .privacy-page .site-footer {
-    position: static;
-    width: 100%;
-    padding: 20px 24px calc(24px + env(safe-area-inset-bottom));
-    border-top: 1px solid var(--line);
+  /* The full list drops down under the bar. */
+  .privacy-toc-wrap {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    left: 0;
+    display: none;
+    max-height: min(60svh, 440px);
+    padding: 8px 16px 16px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--bg);
+    border-bottom: 1px solid var(--line);
+    box-shadow: 0 12px 24px -12px rgba(0, 0, 0, 0.25);
   }
 
-  .privacy-page .footer-links {
-    justify-content: center;
-    gap: 16px;
+  .privacy-toc[data-open='true'] .privacy-toc-wrap {
+    display: block;
   }
 
-  .privacy-page .footer-links a {
-    padding: 6px 4px;
-    font-size: 0.875rem;
+  /* Comfortable tap targets. */
+  .privacy-toc a {
+    min-height: 48px;
+    padding: 10px 12px;
+    font-size: 1rem;
   }
 }
 
 @media (max-width: 560px) {
   .privacy-top,
-  .privacy-hero,
-  .privacy-layout {
-    padding-left: max(16px, env(safe-area-inset-left));
-    padding-right: max(16px, env(safe-area-inset-right));
-  }
-
-  .privacy-top {
-    padding-top: 12px;
-    padding-bottom: 12px;
-  }
-
-  .privacy-logo {
-    font-size: 1.875rem;
-  }
-
-  .privacy-back {
-    padding: 6px 0;
-  }
-
   .privacy-hero {
-    padding-top: 28px;
+    padding-left: 16px;
+    padding-right: 16px;
   }
 
-  .privacy-hero-inner {
-    padding-bottom: 24px;
+  .privacy-article {
+    padding: 28px 16px 0;
   }
 
-  .privacy-hero h1 {
-    font-size: clamp(2rem, 9vw, 2.75rem);
+  .privacy-toc-toggle {
+    padding: 0 16px;
   }
 
-  .privacy-lead {
-    font-size: 1.0625rem;
-    line-height: 1.55;
-  }
-
-  .privacy-intro,
-  .privacy-sec p,
-  .privacy-sec li {
-    font-size: 0.96875rem;
-    line-height: 1.65;
-  }
-
-  .privacy-sec {
-    padding: 36px 0 4px;
-  }
-
-  .privacy-sec h2 {
-    margin-bottom: 14px;
-  }
-
-  .privacy-toc {
-    margin: 0 calc(-1 * max(16px, env(safe-area-inset-left)));
-    padding: 10px max(16px, env(safe-area-inset-left));
-  }
-
-  .privacy-page .site-footer {
-    padding-left: max(16px, env(safe-area-inset-left));
-    padding-right: max(16px, env(safe-area-inset-right));
+  .privacy-toc-wrap {
+    padding: 8px 8px 16px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .privacy-fill,
-  .privacy-toc a {
+  .privacy-toc a,
+  .privacy-chevron {
     transition: none;
   }
 }

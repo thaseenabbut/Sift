@@ -6,7 +6,7 @@ import type { ReactNode } from 'react'
 
 export type IconName =
   | 'database'
-  | 'star'
+  | 'text'
   | 'sliders'
   | 'layers'
   | 'storage'
@@ -97,7 +97,7 @@ export const SECTIONS: PolicySection[] = [
   {
     id: 'overview',
     title: 'AI Overview',
-    icon: 'star',
+    icon: 'text',
     blocks: [
       {
         type: 'p',

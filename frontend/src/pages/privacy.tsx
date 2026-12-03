@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { MouseEvent, ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { INTRO, LAST_UPDATED, SECTIONS } from './privacy-content'
-import type { Block, IconName } from './privacy-content'
+import type { Block, DraftBlock, IconName } from './privacy-content'
 import '../styles/privacy.css'
 
 const SHOW_DRAFT_NOTES = import.meta.env.DEV
@@ -20,9 +20,7 @@ const ICONS: Record<IconName, ReactNode> = {
       <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5" />
     </>
   ),
-  star: (
-    <path d="M12 2C12 7.5 16.5 12 22 12C16.5 12 12 16.5 12 22C12 16.5 7.5 12 2 12C7.5 12 12 7.5 12 2Z" />
-  ),
+  text: <path d="M17 10H3M21 6H3M21 14H3M17 18H3" />,
   sliders: <path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6" />,
   layers: (
     <>
@@ -93,7 +91,30 @@ function Icon({ name }: { name: IconName }) {
   )
 }
 
-function renderBlock(block: Block, index: number): ReactNode {
+/* ------------------------------------------------------------------ */
+/* Rendering the policy text                                           */
+/* ------------------------------------------------------------------ */
+
+function DraftNote({ block }: { block: DraftBlock }) {
+  return (
+    <aside className="privacy-draft">
+      <span className="privacy-draft-tag">Draft note (development only)</span>
+      <p>
+        <strong>{block.label ?? 'Confirm before publication:'}</strong> {block.content}
+      </p>
+      {block.items && (
+        <ul>
+          {block.items.map((item) => (
+            <li key={item}>{item}</li>
+          ))}
+        </ul>
+      )}
+      {block.after && <p>{block.after}</p>}
+    </aside>
+  )
+}
+
+function renderBlock(block: Block, index: number) {
   switch (block.type) {
     case 'p':
       return <p key={index}>{block.content}</p>
@@ -108,21 +129,7 @@ function renderBlock(block: Block, index: number): ReactNode {
         </ul>
       )
     case 'draft':
-      if (!SHOW_DRAFT_NOTES) return null
-      return (
-        <aside key={index} className="privacy-draft">
-          <span className="privacy-draft-tag">{block.label ?? 'Draft note'}</span>
-          <p>{block.content}</p>
-          {block.items && (
-            <ul>
-              {block.items.map((item, i) => (
-                <li key={i}>{item}</li>
-              ))}
-            </ul>
-          )}
-          {block.after && <p>{block.after}</p>}
-        </aside>
-      )
+      return SHOW_DRAFT_NOTES ? <DraftNote key={index} block={block} /> : null
   }
 }
 
@@ -132,9 +139,9 @@ function renderBlock(block: Block, index: number): ReactNode {
 
 export function Privacy() {
   const [activeId, setActiveId] = useState(SECTIONS[0].id)
+  const [tocOpen, setTocOpen] = useState(false) // the dropdown list on small screens
   const tocRef = useRef<HTMLElement>(null)
   const wrapRef = useRef<HTMLDivElement>(null)
-  const fillRef = useRef<HTMLSpanElement>(null)
   const articleRef = useRef<HTMLElement>(null)
 
   useEffect(() => {
@@ -148,22 +155,22 @@ export function Privacy() {
     const update = () => {
       queued = false
       const article = articleRef.current
-      const fill = fillRef.current
-      if (!article || !fill) return
+      const toc = tocRef.current
+      if (!article || !toc) return
 
       // 0 at the top of the article, 1 once its bottom reaches the screen bottom.
       const viewportHeight = window.innerHeight
       const rect = article.getBoundingClientRect()
       const scrollable = rect.height - viewportHeight
       const progress = scrollable > 0 ? Math.min(1, Math.max(0, -rect.top / scrollable)) : 1
-      fill.style.height = `${progress * 100}%`
+      // The CSS reads this variable for both the side rail and the mobile progress line.
+      toc.style.setProperty('--progress', String(progress))
 
-      // The current section is the last one whose top has reached the reading focus line (~upper third).
-      const focusY = Math.min(260, viewportHeight * 0.32)
+      // The current section is the last one whose top has passed the upper part of the screen.
       let index = 0
       SECTIONS.forEach((section, i) => {
         const el = document.getElementById(section.id)
-        if (el && el.getBoundingClientRect().top <= focusY) index = i
+        if (el && el.getBoundingClientRect().top <= 140) index = i
       })
       const atBottom = viewportHeight + window.scrollY >= document.documentElement.scrollHeight - 2
       if (atBottom) index = SECTIONS.length - 1
@@ -186,32 +193,50 @@ export function Privacy() {
     }
   }, [])
 
-  // Keep the current entry visible inside the contents list as you scroll.
+  // Keep the current entry visible inside the contents list.
   useEffect(() => {
     const toc = tocRef.current
     const wrap = wrapRef.current
     const link = toc?.querySelector<HTMLElement>('a[aria-current="location"]')
     if (!toc || !wrap || !link) return
 
+    // The scrolling box is the sidebar on large screens and the dropdown on small ones.
+    const box = window.matchMedia('(max-width: 900px)').matches ? wrap : toc
     const l = link.getBoundingClientRect()
-    const b = toc.getBoundingClientRect()
-    if (l.top < b.top) toc.scrollTop -= b.top - l.top
-    else if (l.bottom > b.bottom) toc.scrollTop += l.bottom - b.bottom
+    const b = box.getBoundingClientRect()
+    if (l.top < b.top) box.scrollTop -= b.top - l.top
+    else if (l.bottom > b.bottom) box.scrollTop += l.bottom - b.bottom
+  }, [activeId, tocOpen])
 
-    // On small screens the list is a horizontal strip: centre the current chip.
-    if (wrap.scrollWidth > wrap.clientWidth) {
-      const w = wrap.getBoundingClientRect()
-      wrap.scrollLeft += l.left - w.left - (w.width - l.width) / 2
+  // Close the dropdown with Escape or by tapping outside it.
+  useEffect(() => {
+    if (!tocOpen) return
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setTocOpen(false)
     }
-  }, [activeId])
+    const onPointerDown = (event: PointerEvent) => {
+      if (tocRef.current && !tocRef.current.contains(event.target as Node)) setTocOpen(false)
+    }
+    document.addEventListener('keydown', onKeyDown)
+    document.addEventListener('pointerdown', onPointerDown)
+    return () => {
+      document.removeEventListener('keydown', onKeyDown)
+      document.removeEventListener('pointerdown', onPointerDown)
+    }
+  }, [tocOpen])
 
   const handleTocClick = (event: MouseEvent<HTMLAnchorElement>, id: string) => {
     event.preventDefault()
+    setTocOpen(false)
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     document
       .getElementById(id)
       ?.scrollIntoView({ block: 'start', behavior: reduceMotion ? 'auto' : 'smooth' })
   }
+
+  const activeIndex = Math.max(0, SECTIONS.findIndex((section) => section.id === activeId))
+  const activeSection = SECTIONS[activeIndex]
 
   return (
     <div className="sift privacy-page">
@@ -237,11 +262,32 @@ export function Privacy() {
       </header>
 
       <div className="privacy-layout">
-        <nav className="privacy-toc" ref={tocRef} aria-label="On this page">
+        <nav className="privacy-toc" ref={tocRef} aria-label="On this page" data-open={tocOpen}>
+          {/* Small screens: one bar showing the current section. Tap it to open the full list. */}
+          <button
+            type="button"
+            className="privacy-toc-toggle"
+            aria-expanded={tocOpen}
+            aria-controls="privacy-toc-list"
+            onClick={() => setTocOpen((open) => !open)}
+          >
+            <span className="privacy-toc-current">
+              <Icon name={activeSection.icon} />
+              <span className="privacy-toc-current-text">{activeSection.title}</span>
+            </span>
+            <span className="privacy-toc-count">
+              {activeIndex + 1}/{SECTIONS.length}
+            </span>
+            <svg className="privacy-icon privacy-chevron" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </button>
+          <span className="privacy-progress" aria-hidden="true" />
+
           <p className="privacy-toc-label">On this page</p>
-          <div className="privacy-toc-wrap" ref={wrapRef}>
+          <div className="privacy-toc-wrap" id="privacy-toc-list" ref={wrapRef}>
             <span className="privacy-rail" aria-hidden="true">
-              <span className="privacy-fill" ref={fillRef} />
+              <span className="privacy-fill" />
             </span>
             <ol>
               {SECTIONS.map((section) => {
@@ -274,7 +320,7 @@ export function Privacy() {
             >
               <span className="privacy-num">{String(i + 1).padStart(2, '0')}</span>
               <h2 id={`${section.id}-title`}>{section.title}</h2>
-              {section.blocks.map((block, j) => renderBlock(block, j))}
+              {section.blocks.map(renderBlock)}
             </section>
           ))}
         </main>

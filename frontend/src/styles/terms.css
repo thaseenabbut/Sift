@@ -7,6 +7,10 @@
   border-bottom: 1px solid var(--line);
 }
 
+.terms-page {
+  -webkit-text-size-adjust: 100%; /* stops iPhone Safari from inflating text */
+}
+
 .terms-top,
 .terms-hero,
 .terms-layout {
@@ -138,7 +142,7 @@
 .terms-fill {
   display: block;
   width: 100%;
-  height: 0;
+  height: calc(var(--progress, 0) * 100%);
   border-radius: 2px;
   background: var(--accent);
   transition: height 0.12s linear;
@@ -199,6 +203,13 @@
 /* ---------- Article ---------- */
 .terms-article {
   min-width: 0;
+  overflow-wrap: break-word;
+}
+
+/* Only used on small screens (see the media query below). */
+.terms-toc-toggle,
+.terms-progress {
+  display: none;
 }
 
 .terms-sec {
@@ -303,7 +314,7 @@
   margin-top: 24px;
 }
 
-/* ---------- Narrow screens: contents become a sticky strip of chips ---------- */
+/* ---------- Small screens: a compact bar that opens a list ---------- */
 @media (max-width: 900px) {
   .terms-hero {
     padding-top: 40px;
@@ -313,18 +324,26 @@
     padding-bottom: 32px;
   }
 
+  /* A normal block layout instead of a grid: a sticky bar only stays stuck
+     while the whole article scrolls if its parent is as tall as the article. */
   .terms-layout {
-    grid-template-columns: 1fr;
-    gap: 0;
-    padding-top: 0;
+    display: block;
+    padding: 0 0 72px;
+  }
+
+  .terms-article {
+    padding: 32px 24px 0;
+  }
+
+  .terms-sec {
+    scroll-margin-top: 72px; /* clears the sticky bar */
   }
 
   .terms-toc {
-    z-index: 5;
+    position: sticky;
     top: 0;
+    z-index: 20;
     max-height: none;
-    margin: 0 -24px;
-    padding: 10px 24px;
     overflow: visible;
     background: var(--bg);
     border-bottom: 1px solid var(--line);
@@ -335,54 +354,123 @@
     display: none;
   }
 
-  .terms-toc-wrap {
-    padding: 0;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  .terms-toc ol {
+  .terms-toc-toggle {
     display: flex;
-    gap: 6px;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 52px;
+    padding: 0 24px;
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
   }
 
-  .terms-toc a {
-    padding: 6px 12px;
-    border: 1px solid var(--line);
-    border-radius: 999px;
+  .terms-toc-toggle:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+
+  .terms-toc-current {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 10px;
+    min-width: 0; /* lets a long title shrink and truncate */
+    color: var(--accent);
+  }
+
+  .terms-toc-current-text {
+    overflow: hidden;
+    color: var(--ink);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  .terms-toc a.active {
-    border-color: var(--accent);
+  .terms-toc-count {
+    flex: none;
+    color: var(--ink-soft);
+    font-family: var(--font-code);
+    font-size: 0.75rem;
   }
 
-  .terms-article {
-    padding-top: 32px;
+  .terms-chevron {
+    transition: transform 0.2s;
   }
 
-  .terms-sec {
-    scroll-margin-top: 72px;
+  .terms-toc[data-open='true'] .terms-chevron {
+    transform: rotate(180deg);
+  }
+
+  /* Thin reading-progress line along the bottom edge of the bar. */
+  .terms-progress {
+    position: absolute;
+    bottom: -1px;
+    left: 0;
+    display: block;
+    width: calc(var(--progress, 0) * 100%);
+    height: 2px;
+    background: var(--accent);
+  }
+
+  /* The full list drops down under the bar. */
+  .terms-toc-wrap {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    left: 0;
+    display: none;
+    max-height: min(60svh, 440px);
+    padding: 8px 16px 16px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--bg);
+    border-bottom: 1px solid var(--line);
+    box-shadow: 0 12px 24px -12px rgba(0, 0, 0, 0.25);
+  }
+
+  .terms-toc[data-open='true'] .terms-toc-wrap {
+    display: block;
+  }
+
+  /* Comfortable tap targets. */
+  .terms-toc a {
+    min-height: 48px;
+    padding: 10px 12px;
+    font-size: 1rem;
   }
 }
 
 @media (max-width: 560px) {
   .terms-top,
-  .terms-hero,
-  .terms-layout {
+  .terms-hero {
     padding-left: 16px;
     padding-right: 16px;
   }
 
-  .terms-toc {
-    margin: 0 -16px;
-    padding: 10px 16px;
+  .terms-article {
+    padding: 28px 16px 0;
+  }
+
+  .terms-toc-toggle {
+    padding: 0 16px;
+  }
+
+  .terms-toc-wrap {
+    padding: 8px 8px 16px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .terms-fill,
-  .terms-toc a {
+  .terms-toc a,
+  .terms-chevron {
     transition: none;
   }
 }
