@@ -110,8 +110,8 @@ class AIOverviewService:
             return AIOverviewResponse(
                 status="NOT_GENERATED_DUE_TO_INSUFFICIENT_EVIDENCE",
                 reason=evaluation["reason"],
-                overview=None,
-                sources=sources,
+                overview=None, 
+                sources=[],
             )
 
         messages = self.build_prompt(clean_query, context)

@@ -20,6 +20,7 @@ export type SearchBarProps = {
 export function SearchBar({ value, inputRef, onChange, onSubmit }: SearchBarProps) {
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault() // stop the browser from reloading the page
+    inputRef.current?.blur()
     onSubmit()
   }
 
